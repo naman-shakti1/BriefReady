@@ -1,0 +1,382 @@
+<a class="skip" href="#workspace">Skip to the workspace</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="BriefReady home">Brief<span>Ready</span></a>
+    <nav class="main" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#developers">Under the hood</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+    <div class="header-actions">
+      <button class="btn small" type="button" data-open="about">About</button>
+      <a class="btn primary small" href="#workspace">Try it</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">For freelancers and small teams</p>
+      <h1 id="hero-title">Turn a vague client request into a <em>clear brief</em>.</h1>
+      <p class="lead">Paste the message your client sent. BriefReady shows what they confirmed, what is unclear, and what they forgot to say, with their exact words beside every finding.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#workspace">Analyse a request</a>
+        <a class="btn" href="#how">See how it works</a>
+      </div>
+      <div class="example" aria-label="Example client request">&ldquo;Build a <mark class="v">modern</mark> website <mark class="v">quickly</mark>.&rdquo;</div>
+      <div class="pillrow">
+        <span class="pill">Confirmed</span><span class="pill">Unclear</span><span class="pill">Missing</span><span class="pill">Exact quotes</span><span class="pill">Editable brief</span>
+      </div>
+    </div>
+    <div>
+      <div class="stage-wrap" aria-hidden="true">
+        <canvas id="stage"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKSPACE -->
+<section id="workspace" aria-labelledby="ws-title" style="padding-top:20px">
+  <div class="wrap">
+    <div class="head ws-head">
+      <div>
+        <p class="kicker">The workspace</p>
+        <h2 class="title" id="ws-title">Paste a request. <em>Review</em> the result.</h2>
+        <p class="lead">Your text is processed by the BriefReady server for this one analysis. It is not saved.</p>
+      </div>
+      <aside class="legend-card pop" style="--i:1" aria-label="How to read the results">
+        <p class="kicker">How to read the results</p>
+        <div class="lg-row"><span class="orb conf"></span><div><b>Confirmed</b><small>The client said it. Their exact words are shown.</small></div></div>
+        <div class="lg-row"><span class="orb unc"></span><div><b>Unclear</b><small>Mentioned, but vague. Check it before you quote.</small></div></div>
+        <div class="lg-row"><span class="orb mis"></span><div><b>Missing</b><small>Never said. Ask the client before you start.</small></div></div>
+      </aside>
+    </div>
+
+    <div class="ws">
+      <div class="input-col">
+      <!-- Input panel -->
+      <div class="card" aria-labelledby="in-title">
+        <p class="kicker">Step 1</p>
+        <h3 class="title" id="in-title" style="font-size:34px">Client request</h3>
+        <p class="muted" style="margin:6px 0 18px">Paste the message exactly as the client wrote it.</p>
+        <div class="well">
+          <label for="req" class="sr-only">Client request text</label>
+          <textarea id="req" class="main" placeholder="Paste a client request to begin." aria-describedby="counter inputError"></textarea>
+        </div>
+        <div class="meta"><span id="aiBadge" class="ai-pill">Checking analysis mode&hellip;</span><span id="counter">0 / 5,000</span></div>
+        <p class="muted" style="font-size:14px;margin:10px 8px 0">Not saved. Analysed for this request only.</p>
+        <p id="inputError" class="err" role="alert"></p>
+        <div class="actions">
+          <button class="btn primary" id="analyseBtn" type="button" disabled>Analyse request</button>
+        </div>
+        <div id="progress" class="progress hidden" role="status" aria-live="polite">
+          <div class="bar" aria-hidden="true"><i></i></div>
+          <span id="progressText">Analysing your request&hellip;</span>
+          <button class="btn ghost small" id="cancelBtn" type="button">Cancel</button>
+        </div>
+        <div class="toolbar">
+          <button class="btn small" id="sampleBtn" type="button">Load example</button>
+          <button class="btn small" id="clearBtn" type="button">Clear</button>
+        </div>
+        <p class="muted" style="font-size:14px;margin-top:14px">Tip: Ctrl+Enter (or Cmd+Enter) analyses the text.</p>
+      </div>
+
+
+        <!-- Clay character: reacts to the analysis -->
+        <div class="buddy" id="buddy" data-mood="idle" aria-live="polite">
+          <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="bodyG" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#F9E2CE"/><stop offset="1" stop-color="#E3A58A"/></radialGradient>
+              <radialGradient id="handG" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".4" stop-color="#F6D2BD"/><stop offset="1" stop-color="#D98F70"/></radialGradient>
+            </defs>
+            <g class="body">
+              <path d="M100,26 C150,24 178,66 174,114 C170,162 138,180 100,178 C62,178 30,160 28,114 C26,66 50,28 100,26 Z" fill="url(#bodyG)"/>
+              <ellipse class="eye" cx="78" cy="96" rx="8" ry="11" fill="#2B2118"/>
+              <ellipse class="eye" cx="122" cy="96" rx="8" ry="11" fill="#2B2118"/>
+              <circle cx="72" cy="88" r="2.6" fill="#FFFFFF"/>
+              <circle cx="116" cy="88" r="2.6" fill="#FFFFFF"/>
+              <circle cx="60" cy="122" r="9" fill="#F4B9A0" opacity=".7"/>
+              <circle cx="140" cy="122" r="9" fill="#F4B9A0" opacity=".7"/>
+              <path id="mouth" d="M80,132 Q100,146 120,132" fill="none" stroke="#2B2118" stroke-width="4.5" stroke-linecap="round"/>
+            </g>
+            <circle class="hand l" cx="24" cy="132" r="14" fill="url(#handG)"/>
+            <circle class="hand r" cx="176" cy="132" r="14" fill="url(#handG)"/>
+          </svg>
+          <p class="bubble" id="bubble">Paste a request and I will read it with you.</p>
+        </div>
+      </div>
+
+      <!-- Results panel -->
+      <div class="card" aria-labelledby="res-title">
+        <p class="kicker">Step 2</p>
+        <h3 class="title" id="res-title" tabindex="-1" style="font-size:34px;outline:none">Results</h3>
+
+        <div id="emptyState" class="ws-empty">
+          <span class="orb conf" style="width:64px;height:64px;display:block;margin:0 auto 16px"></span>
+          <p>Your results appear here: what the client confirmed, what is unclear, and what is missing.</p>
+        </div>
+
+        <div id="errorState" class="hidden">
+          <div class="notice" role="alert"><strong id="errorMsg" style="font-weight:700"></strong></div>
+          <div class="toolbar"><button class="btn primary small" id="retryBtn" type="button">Retry</button><button class="btn small" id="editBtn" type="button">Edit input</button></div>
+        </div>
+
+        <div id="results" class="hidden">
+          <div id="engineNote" class="notice calm hidden" role="note"></div>
+          <div id="warnings" class="notice hidden"></div>
+          <div class="summary" aria-label="Summary">
+            <div class="stat"><span class="orb conf"></span><b id="sumC">0</b><span>Confirmed</span></div>
+            <div class="stat"><span class="orb unc"></span><b id="sumU">0</b><span>Unclear</span></div>
+            <div class="stat"><span class="orb mis"></span><b id="sumM">0</b><span>Missing</span></div>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Result sections">
+            <button class="tab" role="tab" id="t-req" aria-controls="p-req" aria-selected="true" data-tab="req">Requirements <span class="n" id="n-req"></span></button>
+            <button class="tab" role="tab" id="t-brief" aria-controls="p-brief" aria-selected="false" data-tab="brief">Draft brief</button>
+            <button class="tab" role="tab" id="t-check" aria-controls="p-check" aria-selected="false" data-tab="check">Checklist <span class="n" id="n-check"></span></button>
+            <button class="tab" role="tab" id="t-ques" aria-controls="p-ques" aria-selected="false" data-tab="ques">Questions to send <span class="n" id="n-ques"></span></button>
+          </div>
+
+          <div role="tabpanel" id="p-req" aria-labelledby="t-req"></div>
+          <div role="tabpanel" id="p-brief" aria-labelledby="t-brief" class="hidden"></div>
+          <div role="tabpanel" id="p-check" aria-labelledby="t-check" class="hidden"></div>
+          <div role="tabpanel" id="p-ques" aria-labelledby="t-ques" class="hidden"></div>
+
+          <div class="toolbar" id="copyBar">
+            <button class="btn small" type="button" data-copy="brief">Copy brief</button>
+            <button class="btn small" type="button" data-copy="check">Copy checklist</button>
+            <button class="btn small" type="button" data-copy="questions">Copy questions</button>
+            <button class="btn primary small" type="button" data-copy="all">Copy everything</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section id="problem" aria-labelledby="prob-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker">The problem</p>
+      <h2 class="title" id="prob-title">Vague requests lead to <em>rework</em> and disputes.</h2>
+      <p class="lead">Chat and email requests describe an idea but leave out the decisions that shape the work: pages, features, content, deadlines, and what &ldquo;done&rdquo; means.</p>
+    </div>
+    <div class="grid3">
+      <div class="card small"><span class="orb unc"></span><h3 style="margin-top:14px">Vague words</h3><p>&ldquo;Modern&rdquo;, &ldquo;simple&rdquo; and &ldquo;ASAP&rdquo; sound clear, but each person reads them differently.</p></div>
+      <div class="card small"><span class="orb mis"></span><h3 style="margin-top:14px">Missing decisions</h3><p>Deliverables, deadlines, integrations and acceptance criteria are often never stated.</p></div>
+      <div class="card small"><span class="orb conf"></span><h3 style="margin-top:14px">Costly result</h3><p>Gaps get filled by assumption, which leads to scope creep, rework and disputes over &ldquo;done&rdquo;.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker">How it works</p>
+      <h2 class="title" id="how-title">Seven steps. <em>You</em> stay in control.</h2>
+      <p class="lead">BriefReady suggests. You review, edit and decide what to share.</p>
+    </div>
+    <div class="steps">
+      <div class="card small step"><div class="num">1</div><div><h3>Paste</h3><p>Paste the request. The original wording is kept for comparison.</p></div></div>
+      <div class="card small step"><div class="num">2</div><div><h3>Extract</h3><p>Pull out deliverables, features, dates, constraints and responsibilities.</p></div></div>
+      <div class="card small step"><div class="num">3</div><div><h3>Classify</h3><p>Label each item Confirmed, Unclear or Missing.</p></div></div>
+      <div class="card small step"><div class="num">4</div><div><h3>Evidence</h3><p>Attach the exact source phrase to every Confirmed and Unclear item. Quotes are checked against the original.</p></div></div>
+      <div class="card small step"><div class="num">5</div><div><h3>Find gaps</h3><p>Flag vague words and list open decisions, with what each one may affect.</p></div></div>
+      <div class="card small step"><div class="num">6</div><div><h3>Generate</h3><p>Build a draft brief, a checklist and prioritized client questions.</p></div></div>
+      <div class="card small step" style="grid-column:1/-1"><div class="num" style="background:radial-gradient(circle at 32% 28%,#A9A09A,#6B5E50)">7</div><div><h3>Review and copy</h3><p>Edit everything, then copy the brief, checklist or questions. Nothing is sent automatically.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features" aria-labelledby="feat-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker">Features</p>
+      <h2 class="title" id="feat-title">What is <em>in</em> the first version.</h2>
+    </div>
+    <div class="grid3">
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#9998;</div><h3>Request input</h3><p>Paste one request. Empty or overlong input is rejected before analysis. Load the example to see the flow.</p></div>
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#9776;</div><h3>Requirement extraction</h3><p>Deliverables, features, pages, dates and constraints, shown as separate items you can check.</p></div>
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#10003;</div><h3>Evidence review</h3><p>Each Confirmed and Unclear item shows the client&rsquo;s exact words. Quotes that cannot be matched are marked.</p></div>
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#9998;</div><h3>Editable brief</h3><p>Unknown fields read &ldquo;To be confirmed&rdquo;, never a guess. Every field can be edited before you copy it.</p></div>
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#9745;</div><h3>Checklist</h3><p>Deliverables and open decisions become a list you can tick through with the client.</p></div>
+      <div class="card small feat"><div class="tile" aria-hidden="true">&#10148;</div><h3>Client questions</h3><p>High, medium and low priority questions you can edit, remove, and copy into your reply.</p></div>
+    </div>
+    <p class="muted" style="margin-top:24px;font-size:15px">Not in the first version: accounts, saved history, Word or PDF export, email or chat integrations, cost estimates, and approvals.</p>
+  </div>
+</section>
+
+<!-- DEVELOPERS -->
+<section id="developers" aria-labelledby="dev-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker">Under the hood</p>
+      <h2 class="title" id="dev-title">What the server does with <em>each request</em>.</h2>
+      <p class="lead">The server checks your input, runs the analysis, checks every quote against your original text, and only then sends a result back. Each step can fail safely.</p>
+    </div>
+    <ol class="pipe">
+      <li>Check the input: text only, not empty, within the length limit.</li>
+      <li>Apply the per-visitor rate limit.</li>
+      <li>Find deliverables, features and dates in the request.</li>
+      <li>Find vague words such as &ldquo;modern&rdquo; and &ldquo;ASAP&rdquo; (whole words only).</li>
+      <li>Find missing decisions: deadline, payment provider, content owner, acceptance criteria.</li>
+      <li>Check each quote appears in the original text. Failed quotes are shown as Unclear.</li>
+      <li>Build the brief from Confirmed items only. Empty fields read &ldquo;To be confirmed&rdquo;.</li>
+      <li>Build the checklist and the questions, sorted by priority.</li>
+      <li>Check the whole response shape before sending it.</li>
+      <li>Return the result. Nothing is stored.</li>
+    </ol>
+    <div style="margin-top:34px" class="grid2">
+      <div>
+        <p class="kicker">Endpoints</p>
+        <table>
+          <thead><tr><th>Method and path</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/health</code></td><td>Confirms the server is running.</td></tr>
+            <tr><td><code>POST /api/analyze</code></td><td>Body: <code>{"requestText": "..."}</code>. Returns requirements, vague terms, missing decisions, brief, checklist and questions.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="kicker">Limits</p>
+        <table>
+          <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Maximum request length</td><td>5,000 characters</td></tr>
+            <tr><td>Requests per visitor</td><td>10 per minute</td></tr>
+            <tr><td>Stored</td><td>Nothing</td></tr>
+            <tr><td>Analysis provider</td><td>Rules preview (no AI yet)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div style="margin-top:34px">
+      <p class="kicker">Error messages</p>
+      <table>
+        <thead><tr><th>Code</th><th>HTTP</th><th>What you see</th><th>What you can do</th></tr></thead>
+        <tbody>
+          <tr><td><code>EMPTY_INPUT</code></td><td>400</td><td>Please paste a client request first.</td><td>Paste text, then analyse</td></tr>
+          <tr><td><code>INPUT_TOO_LONG</code></td><td>413</td><td>This request is too long. Shorten it and try again.</td><td>Shorten the text</td></tr>
+          <tr><td><code>RATE_LIMITED</code></td><td>429</td><td>You have sent several requests in a row. Please wait a minute.</td><td>Wait, then retry</td></tr>
+          <tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td>Something went wrong on our side. Please try again.</td><td>Retry. Your text is kept.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- AUDIENCE -->
+<section aria-labelledby="aud-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="kicker">Who it is for</p>
+      <h2 class="title" id="aud-title">Built for <em>builders</em> and their clients.</h2>
+    </div>
+    <div class="grid3">
+      <div class="card small"><span class="orb conf"></span><h3 style="margin-top:14px">Freelancers</h3><p>Understand scope before you quote or start. Get gaps, draft questions, and a brief to share.</p></div>
+      <div class="card small"><span class="orb conf"></span><h3 style="margin-top:14px">Small agencies and teams</h3><p>One consistent intake process for every client, with a checklist for handoff.</p></div>
+      <div class="card small"><span class="orb unc"></span><h3 style="margin-top:14px">Designers and coordinators</h3><p>Clear design expectations, content ownership, and approvals. Vague wording is flagged.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section id="privacy" aria-labelledby="priv-title">
+  <div class="wrap" style="max-width:920px">
+    <div class="card">
+      <p class="kicker">Privacy and limits</p>
+      <h2 class="title" id="priv-title" style="font-size:36px">Your text <em>stays yours</em>.</h2>
+      <ul style="color:var(--ink-600);padding-left:20px;margin:18px 0 0;display:grid;gap:10px">
+        <li>The server analyses your text for one request. Nothing is saved, and the request text is never written to the server log.</li>
+        <li>When a full AI analysis is connected, your text will be sent to an external AI service. We will tell you before you analyse.</li>
+        <li>Do not paste information you are not allowed to share.</li>
+        <li>BriefReady drafts and asks. It does not decide what the client wants. You review everything before you share it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section aria-labelledby="faq-title" style="padding-top:20px">
+  <div class="wrap" style="max-width:860px">
+    <div class="head">
+      <p class="kicker">Questions</p>
+      <h2 class="title" id="faq-title">Honest <em>answers</em>.</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Is the AI analysis working yet?</summary><p>Not yet. The current analysis uses visible rules, and the page labels its results as a preview. The AI provider has not been chosen. Connecting it is the next build step.</p></details>
+      <details><summary>Does BriefReady store my client&rsquo;s text?</summary><p>No. The server processes the text for one analysis and does not save it. A page refresh clears everything you have typed and all results.</p></details>
+      <details><summary>Does it decide what the client wants?</summary><p>No. It separates what the client said from what is unclear or missing. You review and edit everything before you share it.</p></details>
+      <details><summary>Has any user testing been done?</summary><p>No. The research so far is secondary: published surveys and studies. User testing will be reported only after the sessions take place.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p>&copy; 2026 BriefReady. Round 1 build. Rules-preview analysis, AI provider not yet connected.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="#how">How it works</a><a href="#developers">Under the hood</a><a href="#privacy">Privacy</a><a href="#" data-open="about">About</a>
+    </nav>
+  </div>
+</footer>
+
+<!-- About dialog (App Flow section 11) -->
+<dialog id="about" aria-labelledby="about-title">
+  <div class="dlg">
+    <h2 id="about-title">About BriefReady</h2>
+    <p class="muted" style="margin-bottom:14px">BriefReady helps freelancers and small teams turn one client request into a clear draft. It shows what is confirmed, what is unclear, and what is missing.</p>
+    <ul>
+      <li><strong style="font-weight:500">Privacy:</strong> your text is not stored. It is sent to the analysis service for this one request. Do not paste information you are not allowed to share.</li>
+      <li><strong style="font-weight:500">Limits:</strong> the analysis can miss details or misread text. The result is a draft, and you are responsible for checking it.</li>
+    </ul>
+    <div class="actions" style="margin-top:22px"><button class="btn primary small" type="button" data-close="about">Close</button></div>
+  </div>
+</dialog>
+
+<!-- Review reminder before the first copy (App Flow section 9.3) -->
+<dialog id="reminder" aria-labelledby="rem-title">
+  <div class="dlg">
+    <h2 id="rem-title">Review before you send</h2>
+    <p class="muted">Review everything before sending it to your client. This draft was generated automatically.</p>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:18px;font-size:15px"><input type="checkbox" id="remOff"> Don&rsquo;t show again this session</label>
+    <div class="actions" style="margin-top:22px"><button class="btn small" type="button" data-close="reminder">Cancel</button><button class="btn primary small" id="remContinue" type="button">Copy</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Assistant: stays on screen while you scroll -->
+<button class="ai-fab" id="aiFab" type="button" aria-expanded="false" aria-controls="aiPanel" aria-label="Open the BriefReady assistant">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z"/><path d="M19 15l.9 2.6L22.5 18.5l-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+</button>
+<section class="ai-panel" id="aiPanel" role="dialog" aria-label="BriefReady assistant" hidden>
+  <header class="ai-head">
+    <div><strong>BriefReady assistant</strong><small>Help with using BriefReady</small></div>
+    <button class="ai-x" id="aiClose" type="button" aria-label="Close assistant">&times;</button>
+  </header>
+  <div class="ai-chips">
+    <button type="button" data-ai-q="How do I start?">How do I start?</button>
+    <button type="button" data-ai-q="What does Unclear mean?">What does Unclear mean?</button>
+    <button type="button" data-ai-q="Is my text saved?">Is my text saved?</button>
+  </div>
+  <div class="ai-log" id="aiLog" aria-live="polite"></div>
+  <div class="ai-input">
+    <label for="aiInput" class="sr-only">Ask a question</label>
+    <input id="aiInput" type="text" placeholder="Ask about the results, the brief, or privacy" maxlength="200">
+    <button id="aiSend" type="button">Send</button>
+  </div>
+</section>

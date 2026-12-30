@@ -15,6 +15,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { locateQuote, checkSupport } = require('./BriefReady_evidence.js');
 
 // ---------- Configuration ----------
 const CONFIG = {
@@ -29,6 +30,7 @@ const CONFIG = {
   RATE_LIMIT_PER_MIN: Number(process.env.RATE_LIMIT_PER_MIN || 10),
   EVIDENCE_MIN_SIMILARITY: Number(process.env.EVIDENCE_MIN_SIMILARITY || 0.85),
   CORS_ORIGIN: process.env.CORS_ORIGIN || '',
+  TRUST_PROXY: process.env.TRUST_PROXY === '1',
 };
 const ALLOWED_PROVIDERS = ['rules-preview', 'anthropic'];
 const VERSION = '1.1.0';
@@ -96,25 +98,37 @@ function sendError(res, code, extraHeaders) {
 function coded(code) { const e = new Error(code); e.code = code; return e; }
 
 // ---------- Rate limit: fixed window per client, in memory ----------
+const WINDOW_MS = 60000;
+const MAX_CLIENTS = 10000;
 const hits = new Map();
-function rateLimit(ip) {
-  const now = Date.now();
+let lastSweep = 0;
+function rateLimit(ip, now = Date.now()) {
+  if (now - lastSweep >= WINDOW_MS) {               // drop expired entries
+    hits.forEach((v, k) => { if (now - v.start >= WINDOW_MS) hits.delete(k); });
+    lastSweep = now;
+  }
   const rec = hits.get(ip);
-  if (!rec || now - rec.start >= 60000) { hits.set(ip, { start: now, count: 1 }); return 0; }
+  if (!rec || now - rec.start >= WINDOW_MS) {
+    if (!rec && hits.size >= MAX_CLIENTS) hits.delete(hits.keys().next().value);
+    hits.set(ip, { start: now, count: 1 });
+    return 0;
+  }
   rec.count += 1;
-  if (rec.count > CONFIG.RATE_LIMIT_PER_MIN) return Math.ceil((60000 - (now - rec.start)) / 1000);
+  if (rec.count > CONFIG.RATE_LIMIT_PER_MIN) return Math.ceil((WINDOW_MS - (now - rec.start)) / 1000);
   return 0;
+}
+// Behind a proxy, the last X-Forwarded-For entry is the one the proxy added.
+function clientIp(req) {
+  if (CONFIG.TRUST_PROXY) {
+    const last = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+    if (last) return last;
+  }
+  return req.socket.remoteAddress || 'unknown';
 }
 
 // ---------- Evidence checker (TRD section 8) ----------
-function normalise(s) {
-  return s.normalize('NFKC')
-    .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-')
-    .replace(/\s+/g, ' ').trim().toLowerCase();
-}
 function verifyEvidence(original, quote) {
-  if (!quote) return false;
-  return normalise(original).includes(normalise(quote));
+  return !!locateQuote(original, quote, CONFIG.EVIDENCE_MIN_SIMILARITY);
 }
 
 // ---------- Rule lists (shared by both providers) ----------
@@ -211,7 +225,8 @@ const SYSTEM_PROMPT = [
   '6. Output only the JSON object. No prose, no code fences.',
 ].join('\n');
 
-function userMessage(text) { return '<request>\n' + text + '\n</request>'; }
+// Client text must not be able to close or reopen the delimiter.
+function userMessage(text) { return '<request>\n' + text.replace(/<(?=\s*\/?\s*request\b)/gi, '[') + '\n</request>'; }
 
 async function callAnthropic(system, user, signal) {
   let res;
@@ -226,7 +241,7 @@ async function callAnthropic(system, user, signal) {
       },
       body: JSON.stringify({
         model: CONFIG.LLM_MODEL,
-        max_tokens: 2000,
+        max_tokens: 4096,
         system,
         messages: [{ role: 'user', content: user }],
       }),
@@ -237,16 +252,21 @@ async function callAnthropic(system, user, signal) {
   }
   if (!res.ok) { log('error', 'provider_http_error', { status: res.status }); throw coded('PROVIDER_ERROR'); }
   let data;
-  try { data = await res.json(); } catch (e) { throw coded('PROVIDER_ERROR'); }
-  const text = (data.content || []).filter(b => b && b.type === 'text').map(b => b.text).join('');
-  if (!text) throw coded('INVALID_AI_OUTPUT');
-  return text;
+  try { data = await res.json(); } catch (e) { throw coded(signal.aborted ? 'PROVIDER_TIMEOUT' : 'PROVIDER_ERROR'); }
+  if (!data || !Array.isArray(data.content)) throw coded('INVALID_AI_OUTPUT');
+  // A cut-off or refused reply is not worth repeating.
+  if (data.stop_reason === 'max_tokens' || data.stop_reason === 'refusal') {
+    log('warn', 'provider_incomplete', { stopReason: data.stop_reason });
+    throw coded('INVALID_AI_OUTPUT');
+  }
+  return data.content.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
 }
 
 function parseJsonLoose(s) {
   let t = s.trim();
   t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  try { return JSON.parse(t); } catch (e) { return null; }
+  try { return JSON.parse(t); } catch (e) { /* try the outermost braces */ }
+  try { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { return null; }
 }
 
 // Strict schema check for the model output (Backend Schema section 5)
@@ -300,15 +320,23 @@ function buildResponse(original, raw, engine) {
   const warnings = [];
 
   const requirements = raw.requirements.map((r, i) => {
-    const evidence = r.evidence === undefined ? null : r.evidence;
-    const verified = evidence === null ? false : verifyEvidence(original, evidence);
-    let status = r.status, uncertainty = r.status === 'Confirmed' ? null : (r.uncertainty || null);
-    if (!verified && evidence !== null) {            // downgrade rule (TRD section 8)
-      status = 'Unclear';
-      uncertainty = 'The quote could not be matched exactly. Check it against the original text.';
+    let evidence = r.status === 'Missing' || r.evidence === undefined ? null : r.evidence;
+    let status = r.status;
+    let uncertainty = status !== 'Confirmed' && typeof r.uncertainty === 'string' ? r.uncertainty : null;
+    const located = evidence === null ? null : locateQuote(original, evidence, CONFIG.EVIDENCE_MIN_SIMILARITY);
+    if (located) evidence = located.text;            // always show the client's own wording
+
+    let problem = null;
+    if (evidence !== null && !located) {
+      problem = 'The quote could not be matched to the request. These may not be the client\'s words.';
       warnings.push('A quote could not be matched and was shown as Unclear.');
+    } else if (status === 'Confirmed') {
+      problem = located ? checkSupport(original, r.text, located) : 'No supporting quote was found.';
+      if (problem) warnings.push('Some items were not fully supported by their quote and are shown as Unclear.');
     }
-    return { id: 'R' + (i + 1), category: r.category, text: r.text, status, evidence, uncertainty, evidenceVerified: verified };
+    if (problem) { status = evidence === null ? 'Missing' : 'Unclear'; uncertainty = evidence === null ? null : problem; }
+
+    return { id: 'R' + (i + 1), category: r.category, text: r.text, status, evidence, uncertainty, evidenceVerified: !!located };
   });
 
   const missingDecisions = raw.missingDecisions.map((m, i) => ({
@@ -373,6 +401,7 @@ function validResponse(r) {
     if (!/^R\d+$/.test(q.id) || !CATS.includes(q.category) || !STATS.includes(q.status)) return false;
     if (q.status === 'Missing' && q.evidence !== null) return false;
     if (q.status !== 'Missing' && !q.evidence) return false;
+    if (q.status === 'Confirmed' && !q.evidenceVerified) return false;
     if (q.status === 'Unclear' && !q.uncertainty) return false;
   }
   for (const m of r.missingDecisions) if (!/^M\d+$/.test(m.id) || !PRIOS.includes(m.priority)) return false;
@@ -391,7 +420,9 @@ function readBody(req, limitBytes) {
     let size = 0; const chunks = [];
     req.on('data', c => {
       size += c.length;
-      if (size > limitBytes) { reject(coded('INPUT_TOO_LONG')); req.destroy(); return; }
+      // Keep draining so the client can receive the 413, but never without limit.
+      if (size > limitBytes * 20) req.destroy();
+      if (size > limitBytes) { chunks.length = 0; reject(coded('INPUT_TOO_LONG')); return; }
       chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
@@ -407,13 +438,17 @@ function allowedOrigin(req) {
 
 async function handleAnalyze(req, res, ip) {
   const retry = rateLimit(ip);
-  if (retry > 0) return sendError(res, 'RATE_LIMITED', { 'Retry-After': String(retry) });
+  if (retry > 0) { req.resume(); return sendError(res, 'RATE_LIMITED', { 'Retry-After': String(retry) }); }
+
+  // Requiring JSON forces a CORS preflight, so other sites cannot post here silently.
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') { req.resume(); return sendError(res, 'INVALID_JSON'); }
 
   let raw;
   try {
     raw = await readBody(req, CONFIG.MAX_INPUT_CHARS * 4 + 1024);
   } catch (e) {
-    return sendError(res, e.code || 'INVALID_JSON');
+    return sendError(res, STATUS_FOR[e.code] ? e.code : 'INVALID_JSON', { Connection: 'close' });
   }
   let body;
   try { body = JSON.parse(raw); } catch (e) { return sendError(res, 'INVALID_JSON'); }
@@ -449,9 +484,10 @@ function serveWebsite(res) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  const ip = req.socket.remoteAddress || 'unknown';
+const route = async (req, res) => {
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch (e) { return sendError(res, 'NOT_FOUND'); }
+  const ip = clientIp(req);
   const cors = allowedOrigin(req);
   const corsHeaders = cors ? { 'Access-Control-Allow-Origin': cors, 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' } : {};
 
@@ -469,25 +505,35 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/analyze') {
     if (req.method !== 'POST') return send(res, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: MESSAGES.METHOD_NOT_ALLOWED, retryable: false } }, corsHeaders);
-    return handleAnalyze(req, res, ip).catch(() => sendError(res, 'INTERNAL_ERROR'));
+    return handleAnalyze(req, res, ip);
   }
   if (url.pathname.startsWith('/api/')) return sendError(res, 'NOT_FOUND');
   if (req.method !== 'GET') return sendError(res, 'METHOD_NOT_ALLOWED');
   if (url.pathname === '/' || url.pathname === '/index.html') return serveWebsite(res);
   return sendError(res, 'NOT_FOUND');
+};
+// One bad request must never stop the process.
+const server = http.createServer((req, res) => {
+  route(req, res).catch(e => {
+    log('error', 'request_failed', { reason: e && e.message });
+    if (!res.headersSent) sendError(res, 'INTERNAL_ERROR');
+  });
 });
 
 // ---------- Start ----------
-const configErrors = validateConfig();
-if (configErrors.length) {
-  configErrors.forEach(e => log('fatal', 'config_invalid', { detail: e }));
-  process.exit(1);
+function start() {
+  const configErrors = validateConfig();
+  if (configErrors.length) {
+    configErrors.forEach(e => log('fatal', 'config_invalid', { detail: e }));
+    process.exit(1);
+  }
+  server.requestTimeout = 60000;
+  server.listen(CONFIG.PORT, () => {
+    log('info', 'server_started', { port: CONFIG.PORT, provider: CONFIG.LLM_PROVIDER, model: CONFIG.LLM_PROVIDER === 'anthropic' ? CONFIG.LLM_MODEL : null });
+    console.log('BriefReady is running at http://localhost:' + CONFIG.PORT);
+    console.log('Analysis: ' + (CONFIG.LLM_PROVIDER === 'anthropic' ? 'AI (' + CONFIG.LLM_MODEL + ')' : 'rules preview (no AI key set)'));
+  });
 }
-server.requestTimeout = 60000;
-server.listen(CONFIG.PORT, () => {
-  log('info', 'server_started', { port: CONFIG.PORT, provider: CONFIG.LLM_PROVIDER, model: CONFIG.LLM_PROVIDER === 'anthropic' ? CONFIG.LLM_MODEL : null });
-  console.log('BriefReady is running at http://localhost:' + CONFIG.PORT);
-  console.log('Analysis: ' + (CONFIG.LLM_PROVIDER === 'anthropic' ? 'AI (' + CONFIG.LLM_MODEL + ')' : 'rules preview (no AI key set)'));
-});
+if (require.main === module) start();
 
-module.exports = { analyse, verifyEvidence, validResponse, validLlm };
+module.exports = { rateLimit, userMessage, analyse, verifyEvidence, validResponse, validLlm, buildResponse, rulesProvider, parseJsonLoose };

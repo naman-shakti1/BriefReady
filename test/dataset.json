@@ -1,0 +1,29 @@
+{
+ "note": "Hand-labelled verification cases. Each is a claim an AI model might return as Confirmed, and the status it should end up with.",
+ "cases": [
+  {"id":"clear-1","request":"I need a website for my bakery.","text":"Website for a bakery","evidence":"I need a website for my bakery","expected":"Confirmed"},
+  {"id":"clear-2","request":"It should have product pages and payment functionality.","text":"Product pages","evidence":"product pages","expected":"Confirmed"},
+  {"id":"clear-3","request":"It should have product pages and payment functionality.","text":"Payment functionality","evidence":"payment functionality","expected":"Confirmed"},
+  {"id":"clear-4","request":"We need a login but no blog.","text":"Login","evidence":"We need a login","expected":"Confirmed"},
+  {"id":"clear-5","request":"The budget is Rs 40,000.","text":"Budget is Rs 40,000","evidence":"The budget is Rs 40,000","expected":"Confirmed"},
+  {"id":"clear-6","request":"Please launch it no later than 5 May.","text":"Launch by 5 May","evidence":"launch it no later than 5 May","expected":"Confirmed"},
+  {"id":"clear-7","request":"Could you build me an e-commerce website?","text":"E-commerce website","evidence":"an e-commerce website","expected":"Confirmed"},
+  {"id":"clear-8","request":"Payments are not needed.","text":"Payments are not needed","evidence":"Payments are not needed","expected":"Confirmed"},
+  {"id":"clear-9","request":"I want a gallery with five photos.","text":"Gallery with 5 photos","evidence":"a gallery with five photos","expected":"Confirmed"},
+  {"id":"typo-1","request":"I need a contact form on the homepage.","text":"Contact form","evidence":"a contact from on the homepage","expected":"Confirmed"},
+  {"id":"para-1","request":"People should be able to pay online.","text":"Online payment functionality","evidence":"People should be able to pay online","expected":"Confirmed"},
+  {"id":"para-2","request":"Customers must be able to sign in.","text":"Customer login","evidence":"Customers must be able to sign in","expected":"Confirmed"},
+  {"id":"unsupported-1","request":"I want a website. Payments are important.","text":"Stripe payment integration with refunds","evidence":"Payments","expected":"Unclear"},
+  {"id":"unsupported-2","request":"I want a website.","text":"Admin dashboard","evidence":"a","expected":"Unclear"},
+  {"id":"unsupported-3","request":"I want a website.","text":"Web design","evidence":"web","expected":"Unclear"},
+  {"id":"unsupported-4","request":"I want a website for my shop.","text":"Mobile app","evidence":"I want a website for my shop","expected":"Unclear"},
+  {"id":"unsupported-5","request":"I want a gallery with five photos.","text":"Gallery with 50 photos","evidence":"a gallery with five photos","expected":"Unclear"},
+  {"id":"invented-1","request":"I want a website.","text":"Blog","evidence":"I also want a blog","expected":"Unclear"},
+  {"id":"negated-1","request":"I do not want a blog or a login.","text":"Blog","evidence":"a blog","expected":"Unclear"},
+  {"id":"negated-2","request":"No payments needed.","text":"Payments","evidence":"payments","expected":"Unclear"},
+  {"id":"negated-3","request":"Payments are not needed for the first version.","text":"Payments needed for first version","evidence":"Payments are needed for the first version","expected":"Unclear"},
+  {"id":"hedged-1","request":"We might add a blog later.","text":"Blog","evidence":"add a blog","expected":"Unclear"},
+  {"id":"hedged-2","request":"Maybe a search feature, I am not sure.","text":"Search","evidence":"a search feature","expected":"Unclear"},
+  {"id":"number-1","request":"The budget for this whole project is 4000 dollars.","text":"Budget is 9000 dollars","evidence":"The budget for this whole project is 9000 dollars","expected":"Unclear"}
+ ]
+}

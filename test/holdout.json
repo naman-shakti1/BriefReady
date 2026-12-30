@@ -1,0 +1,89 @@
+{
+ "note": "Written after the rules and not used to tune them. Do not fix rules just to pass these.",
+ "cases": [
+  {
+   "id": "h1",
+   "request": "We sell candles and want an online shop.",
+   "text": "Online shop for candles",
+   "evidence": "We sell candles and want an online shop",
+   "expected": "Confirmed"
+  },
+  {
+   "id": "h2",
+   "request": "The app has to work on Android phones.",
+   "text": "App works on Android",
+   "evidence": "app has to work on Android",
+   "expected": "Confirmed"
+  },
+  {
+   "id": "h3",
+   "request": "Don't include a chat widget.",
+   "text": "Chat widget",
+   "evidence": "a chat widget",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h4",
+   "request": "We used to have a blog and it was a waste of money.",
+   "text": "Blog",
+   "evidence": "have a blog",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h5",
+   "request": "My competitor has a booking system.",
+   "text": "Booking system",
+   "evidence": "a booking system",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h6",
+   "request": "A newsletter signup would be overkill.",
+   "text": "Newsletter signup",
+   "evidence": "newsletter signup",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h7",
+   "request": "Should the site have a members area?",
+   "text": "Members area",
+   "evidence": "a members area",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h8",
+   "request": "I want either a website or an app.",
+   "text": "Mobile app",
+   "evidence": "either a website or an app",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h9",
+   "request": "The logo is finished, I need a website.",
+   "text": "Logo design",
+   "evidence": "The logo is finished",
+   "expected": "Unclear"
+  },
+  {
+   "id": "h10",
+   "request": "Delivery is due in three weeks.",
+   "text": "Delivery due in 3 weeks",
+   "evidence": "due in three weeks",
+   "expected": "Confirmed"
+  },
+  {
+   "id": "h11",
+   "request": "Please add Google Maps to the contact page.",
+   "text": "Google Maps on contact page",
+   "evidence": "add Google Maps to the contact page",
+   "expected": "Confirmed"
+  },
+  {
+   "id": "h12",
+   "request": "Visitors should book appointments online.",
+   "text": "Online appointment booking",
+   "evidence": "book appointments online",
+   "expected": "Confirmed"
+  }
+ ]
+}

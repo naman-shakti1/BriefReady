@@ -11,7 +11,7 @@ BriefReady drafts and asks. It does not decide what the client wants. You review
 ## Features
 
 - **Three-way review:** every requirement is labelled Confirmed, Unclear, or Missing.
-- **Exact evidence:** each Confirmed or Unclear item shows the client's words. The server checks that each quote really appears in the request. A quote that cannot be matched is downgraded to Unclear and marked.
+- **Checked evidence:** each Confirmed item needs a quote that is found in the request and that rules judge to support it. Otherwise it is shown as Unclear. These rules do not understand meaning and can be wrong in both directions, so review every item.
 - **Vague-word flags:** words such as "modern", "simple", "user-friendly", "quickly", and "ASAP" are highlighted, with a note on what needs clarifying.
 - **Missing decisions:** the review checks for a deadline, a payment provider, a content owner, and acceptance criteria.
 - **Editable draft brief:** unknown fields read "To be confirmed". You can edit every field.
@@ -33,6 +33,7 @@ BriefReady drafts and asks. It does not decide what the client wants. You review
 ### Files
 Put these files in one folder:
 - `BriefReady_Server.js`
+- `BriefReady_evidence.js`
 - `BriefReady_Website.html`
 
 ### Run it
@@ -126,6 +127,7 @@ All settings are environment variables. Defaults are shown.
 | `MAX_INPUT_CHARS` | `5000` | Maximum request length (500 to 10,000) |
 | `RATE_LIMIT_PER_MIN` | `10` | Requests allowed per visitor per minute (1 to 100) |
 | `EVIDENCE_MIN_SIMILARITY` | `0.85` | Threshold for fuzzy quote matching (0.5 to 1.0) |
+| `TRUST_PROXY` | (off) | Set to `1` only behind a reverse proxy that appends `X-Forwarded-For`, so each visitor gets their own rate limit |
 | `CORS_ORIGIN` | (none) | Allow one other website to call the API, for example `https://your-site.example` |
 | `NODE_ENV` | `development` | `development`, `test`, or `production` |
 
@@ -145,7 +147,7 @@ Returns server status and the analysis mode.
 ```
 
 ### `POST /api/analyze`
-Analyses one request.
+Analyses one request. Send `Content-Type: application/json`.
 
 Request:
 ```json
@@ -178,7 +180,7 @@ Errors use one shape:
 2. **Find the requirements.**
    - *Rules preview:* keyword rules find deliverables and features, and mark vague words.
    - *AI analysis:* the model returns requirements and missing decisions in a fixed JSON format. The server checks that format strictly. If the reply is not valid, the server asks once more. If it is still invalid, the server returns an error. It does not show a partial result.
-3. **Check every quote.** Each quote must appear in the original text (ignoring case, spacing, and curly quotes). A quote that fails is downgraded to Unclear.
+3. **Check every quote.** The quote must be found in the request as whole words (small typos are tolerated; numbers and negations must match). A Confirmed item must also have its key words and numbers in that part of the request, with no sign that the client is rejecting it or undecided. Anything else is shown as Unclear.
 4. **Find vague words and missing decisions.** The server scans the original text for vague words and missing decisions, whatever the mode.
 5. **Build the brief.** The brief uses **Confirmed** items only. Empty fields read "To be confirmed".
 6. **Build the checklist and questions,** sorted by priority.
@@ -227,6 +229,7 @@ The AI never writes the brief directly. It only labels requirements and quotes t
 | File | What it is |
 |---|---|
 | `BriefReady_Server.js` | The server: serves the website and the API. Run this. |
+| `BriefReady_evidence.js` | Quote location and support checks, used by the server. |
 | `BriefReady_Website.html` | The whole website in one file. The server serves it. |
 | `BriefReady_body.html` | The page layout (source). |
 | `BriefReady_style.css` | The styles (source). |
@@ -239,6 +242,16 @@ If you change any source file, rebuild `BriefReady_Website.html` by putting the 
 ---
 
 ## Testing
+
+No packages are needed.
+
+```
+node --test test/unit.test.js test/http.test.js
+node test/evaluate.js
+node test/evaluate.js test/holdout.json
+```
+
+`evaluate.js` scores the evidence checker against hand-labelled cases. The HTTP tests start their own servers and a fake AI service.
 
 The server can be tested without a real AI key. Run a small fake AI service on another port and point BriefReady at it with `LLM_BASE_URL`. The fake service must return a reply in the Anthropic message format, with a `content` list whose text is the JSON object described in the server's `SYSTEM_PROMPT`.
 

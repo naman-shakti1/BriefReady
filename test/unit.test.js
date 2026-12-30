@@ -71,3 +71,51 @@ test('rate limit blocks, then resets after a minute', () => {
   assert.ok(S.rateLimit('u', t) > 0);
   assert.strictEqual(S.rateLimit('u', t + 60000), 0);
 });
+
+// ---------- Second AI check ----------
+const REQ = 'I need a contact form. We might add a blog later.';
+const items = () => [
+  { category: 'feature', text: 'Contact form', status: 'Confirmed', evidence: 'a contact form', uncertainty: null },
+  { category: 'feature', text: 'Blog', status: 'Unclear', evidence: 'add a blog', uncertainty: 'undecided' },
+  { category: 'feature', text: 'Search', status: 'Missing', evidence: null, uncertainty: null },
+];
+const checked = (verdicts, failed = false) => S.buildResponse(REQ,
+  { requirements: items(), missingDecisions: [], vagueTerms: [], dateText: null }, 'ai:test', { verdicts: new Map(verdicts), failed });
+const statuses = r => r.requirements.map(x => x.status);
+
+test('second check: supported keeps Confirmed', () => {
+  assert.deepStrictEqual(statuses(checked([['R1', 'supported']])), ['Confirmed', 'Unclear', 'Missing']);
+});
+test('second check: rejected, uncertain, absent or failed downgrades Confirmed', () => {
+  for (const [v, failed] of [[[['R1', 'not_supported']]], [[['R1', 'uncertain']]], [[]], [[], true]]) {
+    const r = checked(v, failed);
+    assert.strictEqual(r.requirements[0].status, 'Unclear');
+    assert.deepStrictEqual(r.brief.features, []);
+    assert.ok(r.warnings.length && S.validResponse(r));
+  }
+});
+test('second check: cannot upgrade Unclear or Missing', () => {
+  const r = checked([['R1', 'supported'], ['R2', 'supported'], ['R3', 'supported']]);
+  assert.deepStrictEqual(statuses(r), ['Confirmed', 'Unclear', 'Missing']);
+});
+test('second check: text, evidence and item count are preserved', () => {
+  const r = checked([['R1', 'not_supported'], ['R99', 'supported']]);
+  assert.deepStrictEqual(r.requirements.map(x => [x.text, x.evidence]), [['Contact form', 'a contact form'], ['Blog', 'add a blog'], ['Search', null]]);
+});
+test('second check: reply shape is strict and only ids and verdicts are read', () => {
+  for (const bad of ['nope', '{}', '{"verdicts":{}}', '{"verdicts":[null]}', '{"verdicts":[{"id":"R1","verdict":"yes"}]}']) assert.strictEqual(S.parseVerdicts(bad), null, bad);
+  assert.strictEqual(S.parseVerdicts('{"verdicts":[{"id":"R1","verdict":"supported"},{"id":"R1","verdict":"supported"}]}').get('R1'), 'uncertain');
+});
+test('second check: negation, hedge, question, alternative and third-party claims end up Unclear when rejected', () => {
+  // Uses a fixed verdict: this tests the server's handling, not the model's judgement.
+  for (const [o, text, quote] of [
+    ['I do not want a blog.', 'Blog', 'a blog'],
+    ['We might add a blog.', 'Blog', 'add a blog'],
+    ['Should we have a blog?', 'Blog', 'have a blog'],
+    ['I want either a website or an app.', 'App', 'an app'],
+    ['My competitor has a blog.', 'Blog', 'a blog']]) {
+    const raw = { requirements: [{ category: 'feature', text, status: 'Confirmed', evidence: quote, uncertainty: null }], missingDecisions: [], vagueTerms: [], dateText: null };
+    const x = S.buildResponse(o, raw, 'ai:test', { verdicts: new Map([['R1', 'not_supported']]), failed: false }).requirements[0];
+    assert.deepStrictEqual([x.status, x.text, x.evidence], ['Unclear', text, quote], o);
+  }
+});

@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 
 const SERVER = path.join(__dirname, '..', 'BriefReady_Server.js');
 const BASE_PORT = 20000 + (process.pid % 20000);
-let fake, calls = 0;
+let fake, calls = 0, verifyCalls = 0, verifyInput = '';
 const apps = [];
 
 const good = { requirements: [{ category: 'deliverable', text: 'Website', status: 'Confirmed', evidence: 'a website', uncertainty: null }], missingDecisions: [] };
@@ -18,9 +18,22 @@ function startFake() {
     let body = '';
     req.on('data', c => { body += c; });
     req.on('end', () => {
-      calls++;
-      const u = JSON.parse(body).messages[0].content;
+      const sent = JSON.parse(body);
+      const u = sent.messages[0].content;
       const send = o => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (sent.system.startsWith('You verify')) {
+        verifyCalls++;
+        verifyInput = u;
+        const verdicts = v => send(reply(JSON.stringify({ verdicts: v })));
+        if (u.includes('V_500')) { res.writeHead(500); return res.end(); }
+        if (u.includes('V_HANG')) return;
+        if (u.includes('V_BAD')) return send(reply('looks fine to me'));
+        if (u.includes('V_NO')) return verdicts([{ id: 'R1', verdict: 'not_supported' }]);
+        if (u.includes('V_INVENT')) return verdicts([{ id: 'R1', verdict: 'supported', text: 'Blog', evidence: 'a blog' }, { id: 'R2', verdict: 'supported', text: 'Blog' }]);
+        return verdicts([{ id: 'R1', verdict: 'supported' }]);
+      }
+      calls++;
+      if (u.includes('CASE_ONLY_MISSING')) return send(reply(JSON.stringify({ requirements: [{ category: 'feature', text: 'Blog', status: 'Missing', evidence: null }], missingDecisions: [] })));
       if (u.includes('CASE_500')) { res.writeHead(500); return res.end(); }
       if (u.includes('CASE_HANG')) return;
       if (u.includes('CASE_SLOWBODY')) { res.writeHead(200); return res.write('{"content":'); }
@@ -104,6 +117,32 @@ test('AI timeout, before and during the reply body', { timeout: 20000 }, async (
   const out = await Promise.all(['CASE_HANG', 'CASE_SLOWBODY'].map(t => post(aiApp, { requestText: t })));
   assert.deepStrictEqual(out.map(r => [r.status, r.data.error.code]), [[504, 'PROVIDER_TIMEOUT'], [504, 'PROVIDER_TIMEOUT']]);
 });
+test('second check receives request, text and quote, and can downgrade', async () => {
+  const r = await post(aiApp, { requestText: 'V_NO I want a website.' });
+  assert.strictEqual(r.status, 200);
+  const x = r.data.requirements[0];
+  assert.deepStrictEqual([x.status, x.text, x.evidence], ['Unclear', 'Website', 'a website']);
+  assert.deepStrictEqual(r.data.brief.deliverables, []);
+  for (const part of ['V_NO I want a website.', '"text":"Website"', '"quote":"a website"']) assert.ok(verifyInput.includes(part), part);
+});
+test('second check cannot add requirements or evidence', async () => {
+  const r = await post(aiApp, { requestText: 'V_INVENT I want a website.' });
+  assert.deepStrictEqual(r.data.requirements.map(x => [x.text, x.evidence, x.status]), [['Website', 'a website', 'Confirmed']]);
+  assert.ok(verifyCalls > 0);
+});
+test('second check failure never leaves anything Confirmed', { timeout: 20000 }, async () => {
+  const out = await Promise.all(['V_500', 'V_HANG', 'V_BAD'].map(m => post(aiApp, { requestText: m + ' I want a website.' })));
+  for (const r of out) {
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.requirements[0].status, 'Unclear');
+    assert.match(r.data.requirements[0].uncertainty, /could not be completed/);
+  }
+});
+test('no second call when everything is Missing', async () => {
+  verifyCalls = 0;
+  const r = await post(aiApp, { requestText: 'CASE_ONLY_MISSING' });
+  assert.deepStrictEqual([r.status, verifyCalls], [200, 0]);
+});
 test('logs hold no request text and no API key', () => {
-  assert.ok(!/CASE_|I want a website|sk-test-secret/.test(aiApp.log + rulesApp.log));
+  assert.ok(!/CASE_|V_|I want a website|sk-test-secret/.test(aiApp.log + rulesApp.log));
 });

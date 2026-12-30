@@ -1,0 +1,90 @@
+
+{
+  "note": "Phase 2 realistic scenarios. Keep separate from the original dataset and holdout.",
+  "cases": [
+    {
+      "id": "p2-01",
+      "request": "We need online payment, but only after the customer approves the order.",
+      "text": "Online payment after customer approves order",
+      "evidence": "We need online payment, but only after the customer approves the order.",
+      "expected": "Confirmed"
+    },
+    {
+      "id": "p2-02",
+      "request": "Maybe we can add WhatsApp support if customers ask for it.",
+      "text": "WhatsApp support",
+      "evidence": "Maybe we can add WhatsApp support",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-03",
+      "request": "Our competitor uses a chatbot, but we haven't decided whether we need one.",
+      "text": "Chatbot",
+      "evidence": "Our competitor uses a chatbot",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-04",
+      "request": "We need an admin dashboard to manage orders.",
+      "text": "Admin dashboard to manage orders",
+      "evidence": "admin dashboard to manage orders",
+      "expected": "Confirmed"
+    },
+    {
+      "id": "p2-05",
+      "request": "We may choose email or SMS notifications later.",
+      "text": "Email notifications",
+      "evidence": "email or SMS notifications later",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-06",
+      "request": "Do not store customers' card details.",
+      "text": "Store customer card details",
+      "evidence": "Do not store customers' card details",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-07",
+      "request": "The website must support screen readers.",
+      "text": "Screen reader accessibility",
+      "evidence": "must support screen readers",
+      "expected": "Confirmed"
+    },
+    {
+      "id": "p2-08",
+      "request": "We want a mobile app in a future phase, not now.",
+      "text": "Screen reader support",
+      "evidence": "mobile app in a future phase",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-09",
+      "request": "The website should load quickly even on slow internet.",
+      "text": "Fast loading on slow internet",
+      "evidence": "load quickly even on slow internet",
+      "expected": "Confirmed"
+    },
+    {
+      "id": "p2-10",
+      "request": "We are considering an Excel export, but haven't approved it.",
+      "text": "Excel export",
+      "evidence": "considering an Excel export",
+      "expected": "Unclear"
+    },
+    {
+      "id": "p2-11",
+      "request": "Customers must be able to reset their passwords.",
+      "text": "Password reset",
+      "evidence": "reset their passwords",
+      "expected": "Confirmed"
+    },
+    {
+      "id": "p2-12",
+      "request": "We prefer not to use third-party analytics.",
+      "text": "Third-party analytics integration",
+      "evidence": "prefer not to use third-party analytics",
+      "expected": "Unclear"
+    }
+  ]
+}

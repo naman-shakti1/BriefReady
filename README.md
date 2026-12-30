@@ -181,6 +181,7 @@ Errors use one shape:
    - *Rules preview:* keyword rules find deliverables and features, and mark vague words.
    - *AI analysis:* the model returns requirements and missing decisions in a fixed JSON format. The server checks that format strictly. If the reply is not valid, the server asks once more. If it is still invalid, the server returns an error. It does not show a partial result.
 3. **Check every quote.** The quote must be found in the request as whole words (small typos are tolerated; numbers and negations must match). A Confirmed item must also have its key words and numbers in that part of the request, with no sign that the client is rejecting it or undecided. Anything else is shown as Unclear.
+   - *AI analysis only:* a second AI call then checks whether the client really asked for each item that is not Missing. It can only change Confirmed to Unclear. If the call fails or is unclear, affected items are shown as Unclear. This sends the request to the AI provider a second time.
 4. **Find vague words and missing decisions.** The server scans the original text for vague words and missing decisions, whatever the mode.
 5. **Build the brief.** The brief uses **Confirmed** items only. Empty fields read "To be confirmed".
 6. **Build the checklist and questions,** sorted by priority.

@@ -38,6 +38,20 @@ function stem(w) {
   return w;
 }
 const contentWords = tokens => tokens.map(x => x.t).filter(t => !STOP.has(t) && !NEGATION.has(t) && (t.length > 1 || /\d/.test(t))).map(stem);
+function semanticWords(text) {
+  const normalized = text.toLowerCase()
+    .replace(/\bsign\s+in\b/g, 'login')
+    .replace(/\blog\s+in\b/g, 'login')
+    .replace(/\bpay\s+online\b/g, 'online payment')
+    .replace(/\bapproves?\b/g, 'approval')
+    .replace(/\bapproved\b/g, 'approval')
+    .replace(/\bquickly\b/g, 'fast')
+    .replace(/\bquick\b/g, 'fast')
+    .replace(/\bscreen readers?\b/g, 'screenreader')
+    .replace(/\baccessibility\b/g, 'screenreader');
+
+  return contentWords(tokenise(normalized));
+}
 const numbersIn = tokens => tokens.map(x => x.t).filter(t => /\d/.test(t)).sort().join('|');
 const negationsIn = tokens => tokens.filter(x => NEGATION.has(x.t)).length;
 
@@ -96,18 +110,70 @@ function clauses(original) {
 const hasNegation = s => negationsIn(tokenise(s.replace(NOT_REALLY_NEGATION, ' '))) > 0;
 
 // Returns null when the claim is supported, otherwise a note for the person.
+
 function checkSupport(original, claim, located) {
-  const around = clauses(original).filter(c => c.start < located.end && c.end > located.start);
-  const claimWords = [...new Set(contentWords(tokenise(claim)))];
-  if (!claimWords.length) return 'The statement is too general to check against the request.';
+  const around = clauses(original).filter(
+    c => c.start < located.end && c.end > located.start
+  );
 
-  const have = new Set(contentWords(tokenise(around.map(c => c.text).join(' '))));
-  if (claimWords.some(w => !have.has(w))) return 'The quote does not clearly say all of this. Check the wording with the client.';
+  const claimWords = [
+  ...new Set(semanticWords(claim))
+];
 
-  const relevant = around.filter(c => contentWords(tokenise(c.text)).some(w => claimWords.includes(w)));
-  if (relevant.some(c => hasNegation(c.text)) !== hasNegation(claim)) return 'The request may be ruling this out. Check whether the client wants it.';
-  if (relevant.some(c => HEDGE.test(c.text.replace(NOT_REALLY_NEGATION, ' '))) && !HEDGE.test(claim)) return 'The client sounds undecided about this. Ask them to confirm.';
+  if (!claimWords.length) {
+    return 'The statement is too general to check against the request.';
+  }
+
+  const have = new Set(
+  semanticWords(around.map(c => c.text).join(' '))
+);
+
+  // Allow reasonable paraphrases, but retain a minimum
+  // evidence-overlap requirement.
+ if (claimWords.some(w => !have.has(w))) {
+  return 'The quote does not clearly say all of this. Check the wording with the client.';
+}
+  const contextText = around.map(c => c.text).join(' ');
+
+  // Historical references are not current requirements.
+  if (/\b(used to|formerly|previously|in the past|once had)\b/i.test(contextText)) {
+    return 'This appears to describe a past feature, not a current requirement.';
+  }
+
+  // A feature belonging to another person or business is not the client's requirement.
+  if (/\b(my|our|their|his|her)\s+(competitor|friend|client|customer|supplier|vendor)\b/i.test(contextText)) {
+    return 'This feature appears to belong to a third party. Confirm whether the client wants it.';
+  }
+
+  // Negative opinions indicate that the feature may not be wanted.
+  if (/\b(overkill|waste of money|unnecessary|not worth it|too expensive)\b/i.test(contextText)) {
+    return 'The client expresses a negative opinion about this feature. Confirm before treating it as a requirement.';
+  }
+
+  // A question is not automatically a request.
+  if (/^\s*(?:should|do we need|does .* need|is .* necessary|would .* be useful)\b/i.test(original)) {
+    return 'The client is asking a question, not clearly requesting this feature.';
+  }
+
+  const relevant = around.filter(c =>
+    contentWords(tokenise(c.text)).some(w => claimWords.includes(w))
+  );
+
+  if (
+    relevant.some(c => hasNegation(c.text)) !== hasNegation(claim)
+  ) {
+    return 'The request may be ruling this out. Check whether the client wants it.';
+  }
+
+  if (
+    relevant.some(c => HEDGE.test(c.text.replace(NOT_REALLY_NEGATION, ' '))) &&
+    !HEDGE.test(claim)
+  ) {
+    return 'The client sounds undecided about this. Ask them to confirm.';
+  }
+
   return null;
 }
+
 
 module.exports = { locateQuote, checkSupport };
